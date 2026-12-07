@@ -1,25 +1,42 @@
 {
   "expo": {
-    "name": "pharmagarde",
-    "slug": "pharmagarde",
+    "name": "Pharmacies de garde Abidjan",
+    "slug": "pharmagarde-abidjan",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "ci.pharmagarde.abidjan"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#075A3F",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "ci.pharmagarde.abidjan"
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Votre position sert à trouver les pharmacies de garde les plus proches."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Pour ajouter la photo de façade d'une pharmacie.",
+          "cameraPermission": "Pour photographier la façade d'une pharmacie."
+        }
+      ]
+    ]
   }
 }
