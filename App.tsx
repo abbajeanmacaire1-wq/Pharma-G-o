@@ -16,6 +16,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import Constants from 'expo-constants';
 import MapView, { Marker } from 'react-native-maps';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
@@ -37,6 +38,9 @@ const VERT = '#0b7a55';
 const VERT_FONCE = '#075a3f';
 const ORANGE = '#f77f00';
 const ABIDJAN: LatLon = { lat: 5.345, lon: -4.0 };
+
+// Sur Android, la carte Google exige une clé API ; sans elle, elle planterait.
+const CARTE_DISPO = Platform.OS !== 'android' || !!Constants.expoConfig?.android?.config?.googleMaps?.apiKey;
 
 type Position = { pos: LatLon; libelle: string; gps: boolean };
 
@@ -171,7 +175,7 @@ function Ecran() {
       <View style={s.onglets}>
         {(['liste', 'carte'] as const).map((v) => (
           <Pressable key={v} onPress={() => setVue(v)} style={[s.onglet, vue === v && s.ongletActif]}>
-            <Text style={[s.ongletTexte, vue === v && s.ongletTexteActif]}>{v === 'liste' ? 'Liste' : 'Carte'}</Text>
+            <Text style={[s.ongletTexte, vue === v && s.ongletTexteActif]}>{v === 'liste' ? 'Liste' : CARTE_DISPO ? 'Carte' : 'Quartiers'}</Text>
           </Pressable>
         ))}
       </View>
@@ -210,6 +214,30 @@ function Ecran() {
               photo={photos[clePhoto(p.nom, p.commune)]}
               onPhoto={() => demanderPhoto(p)}
             />
+          )}
+        />
+      ) : !CARTE_DISPO ? (
+        <FlatList
+          data={zonesCarte}
+          keyExtractor={([nom]) => nom}
+          contentContainerStyle={s.liste}
+          ListHeaderComponent={<Text style={s.note}>Quartiers de garde cette semaine. Touchez un quartier pour voir ses pharmacies.</Text>}
+          renderItem={({ item: [nom, z] }) => (
+            <Pressable
+              style={s.fiche}
+              onPress={() => {
+                setRecherche(nom);
+                setVue('liste');
+              }}
+            >
+              <View style={s.ficheCorps}>
+                <Text style={s.nom}>{nom}</Text>
+                <Text style={s.adresse}>
+                  {z.n} pharmacie{z.n > 1 ? 's' : ''} de garde
+                  {position ? ` · ≈ ${formatKm(estimation(position.pos, z.pos).km)}` : ''}
+                </Text>
+              </View>
+            </Pressable>
           )}
         />
       ) : (
