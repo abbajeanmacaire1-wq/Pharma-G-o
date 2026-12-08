@@ -5,6 +5,9 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: write
+
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -32,3 +35,13 @@ jobs:
           name: pharmageo-apk
           path: pharmageo.apk
           retention-days: 30
+      - name: Publier l'APK dans une version téléchargeable
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: PharmaGéo ${{ github.run_number }}
+          body: |
+            APK Android de PharmaGéo (pharmacies de garde Abidjan).
+            Sur le téléphone : téléchargez pharmageo.apk, ouvrez-le et autorisez l'installation depuis cette source.
+          files: pharmageo.apk
+          make_latest: true
