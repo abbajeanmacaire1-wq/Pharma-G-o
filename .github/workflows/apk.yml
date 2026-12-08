@@ -1,0 +1,34 @@
+name: APK Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - name: Générer le projet Android
+        run: npx expo prebuild --platform android --no-install
+      - name: Compiler l'APK
+        working-directory: android
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --no-daemon
+      - name: Renommer
+        run: cp android/app/build/outputs/apk/release/app-release.apk pharmacies-de-garde-abidjan.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pharmacies-de-garde-abidjan-apk
+          path: pharmacies-de-garde-abidjan.apk
+          retention-days: 30
