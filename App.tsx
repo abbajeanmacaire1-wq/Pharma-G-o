@@ -42,6 +42,22 @@ const ABIDJAN: LatLon = { lat: 5.345, lon: -4.0 };
 // Sur Android, la carte Google exige une clé API ; sans elle, elle planterait.
 const CARTE_DISPO = Platform.OS !== 'android' || !!Constants.expoConfig?.android?.config?.googleMaps?.apiKey;
 
+function avecDelai<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise((ok, ko) => {
+    const t = setTimeout(() => ko(new Error('délai dépassé')), ms);
+    p.then(
+      (v) => {
+        clearTimeout(t);
+        ok(v);
+      },
+      (e) => {
+        clearTimeout(t);
+        ko(e);
+      },
+    );
+  });
+}
+
 type Position = { pos: LatLon; libelle: string; gps: boolean };
 
 export default function App() {
@@ -60,6 +76,7 @@ function Ecran() {
   const [vue, setVue] = useState<'liste' | 'carte'>('liste');
   const [recherche, setRecherche] = useState('');
   const [choixQuartier, setChoixQuartier] = useState(false);
+  const [erreurGps, setErreurGps] = useState<string | null>(null);
   const [photos, setPhotos] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -69,18 +86,59 @@ function Ecran() {
 
   async function localiser() {
     setEtatGps('attente');
+    setErreurGps(null);
     try {
-      const perm = await Location.requestForegroundPermissionsAsync();
+      let perm = await Location.getForegroundPermissionsAsync();
+      if (!perm.granted && perm.canAskAgain) perm = await Location.requestForegroundPermissionsAsync();
       if (!perm.granted) {
         setEtatGps('refuse');
+        setErreurGps(
+          perm.canAskAgain
+            ? 'Localisation refusée : choisissez votre quartier.'
+            : 'Localisation bloquée : autorisez-la dans les réglages de l’app (Autorisations > Position).',
+        );
+        if (!perm.canAskAgain) {
+          Alert.alert('Localisation bloquée', 'Autorisez la position pour PharmaGéo dans les réglages.', [
+            { text: 'Plus tard', style: 'cancel' },
+            { text: 'Ouvrir les réglages', onPress: () => Linking.openSettings() },
+          ]);
+        }
         return;
       }
-      const p = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      setPosition({ pos: { lat: p.coords.latitude, lon: p.coords.longitude }, libelle: 'Votre position', gps: true });
-      setEtatGps('ok');
-    } catch {
+      if (!(await Location.hasServicesEnabledAsync())) {
+        if (Platform.OS === 'android') {
+          try {
+            await Location.enableNetworkProviderAsync(); // fenêtre système « Activer la localisation »
+          } catch {
+            // l'utilisateur a refusé d'activer la localisation
+          }
+        }
+        if (!(await Location.hasServicesEnabledAsync())) {
+          setEtatGps('erreur');
+          setErreurGps('La localisation du téléphone est désactivée : activez-la, puis touchez « Me localiser ».');
+          return;
+        }
+      }
+      // Position récente connue (instantanée), puis position précise avec délai maximum.
+      const derniere = await Location.getLastKnownPositionAsync({ maxAge: 5 * 60 * 1000 }).catch(() => null);
+      if (derniere) appliquer(derniere);
+      const precise = await avecDelai(
+        Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced, mayShowUserSettingsDialog: true }),
+        20000,
+      ).catch(() => avecDelai(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low }), 15000));
+      appliquer(precise);
+    } catch (e) {
       setEtatGps('erreur');
+      setErreurGps(
+        `Position introuvable (${e instanceof Error ? e.message : String(e)}). Allez près d’une fenêtre ou choisissez votre quartier.`,
+      );
     }
+  }
+
+  function appliquer(p: Location.LocationObject) {
+    setPosition({ pos: { lat: p.coords.latitude, lon: p.coords.longitude }, libelle: 'Votre position', gps: true });
+    setEtatGps('ok');
+    setErreurGps(null);
   }
 
   const liste = useMemo(() => {
@@ -124,12 +182,9 @@ function Ecran() {
   }
 
   const messagePosition =
-    position?.libelle ??
-    (etatGps === 'attente'
+    etatGps === 'attente'
       ? 'Recherche de votre position…'
-      : etatGps === 'refuse'
-        ? 'Localisation refusée : choisissez votre quartier.'
-        : 'Position introuvable : choisissez votre quartier.');
+      : (erreurGps ?? position?.libelle ?? 'Choisissez votre quartier.');
 
   return (
     <SafeAreaView style={s.fond} edges={['top', 'left', 'right']}>
@@ -160,7 +215,7 @@ function Ecran() {
         </ScrollView>
 
         <View style={s.posLigne}>
-          <Text style={s.posTexte} numberOfLines={1}>
+          <Text style={s.posTexte} numberOfLines={3}>
             {messagePosition}
           </Text>
           <Pressable onPress={localiser} style={s.btnClair} accessibilityRole="button">
