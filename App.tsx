@@ -36,8 +36,8 @@ import {
 import { estimation, formatKm, formatMin, lienItineraire } from './src/geo';
 import { ajouterPhoto, chargerPhotos, clePhoto } from './src/photos';
 
-const VERT = '#0b7a55';
-const VERT_FONCE = '#075a3f';
+const VERT = '#128c65';
+const VERT_FONCE = '#0e7353';
 const ORANGE = '#f77f00';
 const ABIDJAN: LatLon = { lat: 5.345, lon: -4.0 };
 
