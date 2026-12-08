@@ -4,8 +4,11 @@ export type LatLon = { lat: number; lon: number };
 
 export type Pharmacie = {
   id: string;
-  semaine: number; // index dans SEMAINES
+  debut: string; // AAAA-MM-JJ, inclus
+  fin: string; // AAAA-MM-JJ, inclus
+  ville: string; // « Abidjan » ou ville de l'intérieur
   commune: string;
+  horaires?: string; // absent = permanence 24 h/24
   quartier: string;
   nom: string;
   telephones: string[];
@@ -18,7 +21,7 @@ type RawData = {
   source: string;
   weeks: [string, string][];
   zones: Record<string, [number, number]>;
-  items: { w: number; c: string; z: string; n: string; t: string[]; a: string }[];
+  items: { d: string; f: string; v: string; c: string; z: string; n: string; t: string[]; a: string; h?: string }[];
 };
 
 const data = raw as unknown as RawData;
@@ -31,9 +34,12 @@ export const SEMAINES = data.weeks.map(([debut, fin]) => ({ debut, fin }));
 export const PHARMACIES: Pharmacie[] = data.items.map((it, i) => {
   const [lat, lon] = data.zones[it.z];
   return {
-    id: `${it.w}-${i}`,
-    semaine: it.w,
+    id: `${it.d}-${i}`,
+    debut: it.d,
+    fin: it.f,
+    ville: it.v,
     commune: it.c,
+    horaires: it.h,
     quartier: it.z,
     nom: it.n,
     telephones: it.t,
@@ -53,6 +59,19 @@ export function aujourdhui(d = new Date()): string {
 /** Index de la semaine de garde qui contient la date, ou -1 si la liste est périmée. */
 export function semaineCourante(date = aujourdhui()): number {
   return SEMAINES.findIndex((s) => date >= s.debut && date <= s.fin);
+}
+
+/** Date de référence pour une semaine affichée : aujourd'hui si c'est la semaine en cours, sinon son lundi. */
+export function dateReference(i: number): string {
+  if (i === semaineCourante()) return aujourdhui();
+  const s = SEMAINES[i];
+  if (!s) return aujourdhui();
+  const [y, m, d] = s.debut.split('-').map(Number);
+  return aujourdhui(new Date(y, m - 1, d + 2));
+}
+
+export function deGarde(p: Pharmacie, date: string): boolean {
+  return p.debut <= date && date <= p.fin;
 }
 
 export function libelleSemaine(i: number): string {

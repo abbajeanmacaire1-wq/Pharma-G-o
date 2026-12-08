@@ -1,5 +1,19 @@
 import re, json, sys
-MONTHS={"DECEMBRE":12,"JANVIER":1}
+MONTHS={"NOVEMBRE":11,"DECEMBRE":12,"JANVIER":1}
+import datetime
+def rng(txt):
+    """'SAMEDI 05 AU SAMEDI 12 DECEMBRE 2026' -> (debut, fin) ; un samedi->samedi finit la veille."""
+    a,b=txt.split(" AU ",1)
+    def part(x):
+        m=re.search(r"(\d{1,2})(?:\s+(NOVEMBRE|DECEMBRE|JANVIER))?(?:\s+(\d{4}))?",x)
+        return int(m.group(1)),m.group(2),m.group(3)
+    d1,m1,y1=part(a); d2,m2,y2=part(b)
+    m1=m1 or m2
+    y2=int(y2) if y2 else (2027 if m2=="JANVIER" else 2026)
+    y1=int(y1) if y1 else (y2 if MONTHS[m1]<=MONTHS[m2] else y2-1)
+    deb=datetime.date(y1,MONTHS[m1],d1); fin=datetime.date(y2,MONTHS[m2],d2)
+    if b.strip().startswith("SAMEDI") and a.strip().startswith("SAMEDI"): fin-=datetime.timedelta(days=1)
+    return deb.isoformat(),fin.isoformat()
 def week(line):
     m=re.search(r"SAMEDI (\d+)(?: (\w+) (\d{4}))? AU VENDREDI (\d+) (\w+) (\d{4})",line)
     if not m: return None
@@ -8,11 +22,22 @@ def week(line):
     return f"{y1}-{MONTHS[mo1]:02d}-{int(d1):02d}", f"{y2}-{MONTHS[mo2]:02d}-{int(d2):02d}"
 PHONE=re.compile(r"(?<!\d)(\d{2}(?:[ .]?\d{2}){4})(?!\d)")
 def parse(path, region):
-    out=[];cur=None;wk=None;section=None;zone=None;col=None;mode="24h"
+    out=[];cur=None;wk=None;section=None;zone=None;col=None;mode="24h";sub=False
     for raw in open(path,encoding="utf-8"):
         line=raw.rstrip("\n").replace("\f","")
         if not line.strip(): continue
         s=line.strip(); ind=len(line)-len(line.lstrip())
+        if s.startswith("SOUS SECTION"):
+            sub=True; zone=re.sub(r"^SOUS SECTION\s+(DE\s+|D[’']\s*)?","",s).strip(); cur=None; continue
+        if sub:
+            if "TOUR DE GARDE" in s: continue
+            m=re.match(r"((?:SAMEDI|LUNDI)\s.*?\sAU\s(?:SAMEDI|DIMANCHE|VENDREDI)\s[^:]*?)\s*:\s*(.*)$",s)
+            rest=s
+            if m: wk=rng(m.group(1)); rest=m.group(2).strip(); cur=None
+            if rest.startswith("PHCIE"):
+                cur={"week":wk,"region":region,"section":None,"zone":zone,"permanence":"24h","raw":rest}; out.append(cur)
+            elif rest and cur: cur["raw"]+=" "+rest
+            continue
         w=week(s)
         if w: wk=w; cur=None; continue
         if "TOUR DE GARDE" in s: continue

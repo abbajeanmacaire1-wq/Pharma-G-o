@@ -25,6 +25,8 @@ import {
   QUARTIERS,
   SEMAINES,
   SOURCE,
+  dateReference,
+  deGarde,
   formatTel,
   libelleSemaine,
   semaineCourante,
@@ -144,22 +146,25 @@ function Ecran() {
   const liste = useMemo(() => {
     const q = recherche.trim().toLowerCase();
     const origine = position?.pos ?? ABIDJAN;
-    return PHARMACIES.filter((p) => p.semaine === semaine)
-      .filter((p) => !q || `${p.nom} ${p.quartier} ${p.commune} ${p.adresse}`.toLowerCase().includes(q))
+    const ref = dateReference(semaine);
+    return PHARMACIES.filter((p) => deGarde(p, ref))
+      .filter((p) => !q || `${p.nom} ${p.quartier} ${p.commune} ${p.ville} ${p.adresse}`.toLowerCase().includes(q))
       .map((p) => ({ p, e: estimation(origine, p.pos) }))
       .sort((a, b) => a.e.km - b.e.km);
   }, [semaine, recherche, position]);
 
   const zonesCarte = useMemo(() => {
     const m = new Map<string, { pos: LatLon; n: number }>();
+    const ref = dateReference(semaine);
     for (const p of PHARMACIES) {
-      if (p.semaine !== semaine) continue;
+      if (!deGarde(p, ref)) continue;
       const z = m.get(p.quartier) ?? { pos: p.pos, n: 0 };
       z.n++;
       m.set(p.quartier, z);
     }
-    return [...m.entries()];
-  }, [semaine]);
+    const origine = position?.pos ?? ABIDJAN;
+    return [...m.entries()].sort((a, b) => estimation(origine, a[1].pos).km - estimation(origine, b[1].pos).km);
+  }, [semaine, position]);
 
   function demanderPhoto(p: Pharmacie) {
     const cle = clePhoto(p.nom, p.commune);
@@ -196,7 +201,7 @@ function Ecran() {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={s.titre}>Pharmacies de garde</Text>
-            <Text style={s.sousTitre}>Abidjan · {libelleSemaine(semaine)}</Text>
+            <Text style={s.sousTitre}>Abidjan et intérieur · {libelleSemaine(semaine)}</Text>
           </View>
         </View>
 
@@ -230,7 +235,7 @@ function Ecran() {
       <View style={s.onglets}>
         {(['liste', 'carte'] as const).map((v) => (
           <Pressable key={v} onPress={() => setVue(v)} style={[s.onglet, vue === v && s.ongletActif]}>
-            <Text style={[s.ongletTexte, vue === v && s.ongletTexteActif]}>{v === 'liste' ? 'Liste' : CARTE_DISPO ? 'Carte' : 'Quartiers'}</Text>
+            <Text style={[s.ongletTexte, vue === v && s.ongletTexteActif]}>{v === 'liste' ? 'Liste' : CARTE_DISPO ? 'Carte' : 'Lieux'}</Text>
           </Pressable>
         ))}
       </View>
@@ -245,7 +250,7 @@ function Ecran() {
             <TextInput
               value={recherche}
               onChangeText={setRecherche}
-              placeholder="Nom, quartier ou commune…"
+              placeholder="Nom, quartier ou ville…"
               placeholderTextColor="#7a8b84"
               style={s.recherche}
               clearButtonMode="while-editing"
@@ -276,7 +281,7 @@ function Ecran() {
           data={zonesCarte}
           keyExtractor={([nom]) => nom}
           contentContainerStyle={s.liste}
-          ListHeaderComponent={<Text style={s.note}>Quartiers de garde cette semaine. Touchez un quartier pour voir ses pharmacies.</Text>}
+          ListHeaderComponent={<Text style={s.note}>Quartiers d'Abidjan et villes de garde. Touchez-en un pour voir ses pharmacies.</Text>}
           renderItem={({ item: [nom, z] }) => (
             <Pressable
               style={s.fiche}
@@ -372,10 +377,11 @@ function Fiche(props: {
     <View style={s.fiche}>
       {photo ? <Image source={{ uri: photo }} style={s.photo} accessibilityLabel={`Façade de ${p.nom}`} /> : null}
       <View style={s.ficheCorps}>
-        <Text style={s.badge}>De garde · 24 h/24</Text>
+        <Text style={s.badge}>{p.horaires ? 'De garde · horaires réduits' : 'De garde · 24 h/24'}</Text>
+        {p.horaires ? <Text style={s.petit}>{p.horaires}</Text> : null}
         <Text style={s.nom}>{p.nom}</Text>
         <Text style={s.adresse}>
-          {p.quartier}
+          {p.ville === 'Abidjan' ? `Abidjan, ${p.quartier}` : p.ville}
           {p.adresse ? ` · ${p.adresse}` : ''}
         </Text>
         {props.avecPosition && (
@@ -390,10 +396,10 @@ function Fiche(props: {
               <Text style={s.btnAppelTexte}>Appeler {formatTel(principal)}</Text>
             </Pressable>
           ) : null}
-          <Pressable style={s.btnContour} onPress={() => ouvrir(lienItineraire(p.nom, p.adresse, p.commune, 'walking'))}>
+          <Pressable style={s.btnContour} onPress={() => ouvrir(lienItineraire(p.nom, p.adresse, p.commune, p.ville, 'walking'))}>
             <Text style={s.btnContourTexte}>À pied</Text>
           </Pressable>
-          <Pressable style={s.btnContour} onPress={() => ouvrir(lienItineraire(p.nom, p.adresse, p.commune, 'driving'))}>
+          <Pressable style={s.btnContour} onPress={() => ouvrir(lienItineraire(p.nom, p.adresse, p.commune, p.ville, 'driving'))}>
             <Text style={s.btnContourTexte}>En voiture</Text>
           </Pressable>
         </View>

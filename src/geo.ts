@@ -37,7 +37,8 @@ export function formatMin(min: number): string {
 }
 
 /** Lien Google Maps (app ou navigateur) vers la pharmacie, depuis la position actuelle du téléphone. */
-export function lienItineraire(nom: string, adresse: string, commune: string, mode: 'walking' | 'driving'): string {
-  const dest = encodeURIComponent(`${nom}, ${adresse}, ${commune}, Abidjan, Côte d'Ivoire`);
+export function lienItineraire(nom: string, adresse: string, commune: string, ville: string, mode: 'walking' | 'driving'): string {
+  const lieu = ville === commune ? ville : `${commune}, ${ville}`;
+  const dest = encodeURIComponent(`${nom}, ${adresse ? adresse + ', ' : ''}${lieu}, Côte d'Ivoire`);
   return `https://www.google.com/maps/dir/?api=1&destination=${dest}&travelmode=${mode}`;
 }
