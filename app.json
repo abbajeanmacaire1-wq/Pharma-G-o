@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "Pharmacies de garde Abidjan",
-    "slug": "pharmagarde-abidjan",
+    "name": "PharmaGéo",
+    "slug": "pharmageo",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",

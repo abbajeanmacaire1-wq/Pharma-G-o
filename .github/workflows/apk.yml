@@ -26,9 +26,9 @@ jobs:
         working-directory: android
         run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --no-daemon
       - name: Renommer
-        run: cp android/app/build/outputs/apk/release/app-release.apk pharmacies-de-garde-abidjan.apk
+        run: cp android/app/build/outputs/apk/release/app-release.apk pharmageo.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: pharmacies-de-garde-abidjan-apk
-          path: pharmacies-de-garde-abidjan.apk
+          name: pharmageo-apk
+          path: pharmageo.apk
           retention-days: 30

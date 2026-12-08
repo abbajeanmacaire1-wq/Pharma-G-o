@@ -1,4 +1,4 @@
-# Pharmacies de garde Abidjan
+# PharmaGéo — pharmacies de garde Abidjan
 
 Application Android et iOS (Expo / React Native) qui liste les pharmacies de garde d'Abidjan de la semaine, triées par proximité, avec :
 
