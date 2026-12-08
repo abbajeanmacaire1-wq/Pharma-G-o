@@ -27,7 +27,7 @@ jobs:
         run: npx expo prebuild --platform android --no-install
       - name: Compiler l'APK
         working-directory: android
-        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --no-daemon
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64 --no-daemon
       - name: Renommer
         run: cp android/app/build/outputs/apk/release/app-release.apk pharmageo.apk
       - uses: actions/upload-artifact@v4
@@ -35,6 +35,19 @@ jobs:
           name: pharmageo-apk
           path: pharmageo.apk
           retention-days: 30
+      - name: Activer KVM pour l'émulateur
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Tester le lancement sur un émulateur Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: bash .github/scripts/test-lancement.sh pharmageo.apk
       - name: Publier l'APK dans une version téléchargeable
         uses: softprops/action-gh-release@v2
         with:
