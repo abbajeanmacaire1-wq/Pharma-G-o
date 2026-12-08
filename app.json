@@ -2,7 +2,7 @@
   "expo": {
     "name": "PharmaGéo",
     "slug": "pharmageo",
-    "version": "1.0.0",
+    "version": "1.0.4",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -35,6 +35,16 @@
         {
           "photosPermission": "Pour ajouter la photo de façade d'une pharmacie.",
           "cameraPermission": "Pour photographier la façade d'une pharmacie."
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": false,
+            "enableShrinkResourcesInReleaseBuilds": false,
+            "extraProguardRules": "-keep class androidx.work.** { *; }\n-keep class androidx.room.** { *; }\n-keep class * extends androidx.room.RoomDatabase { *; }\n-keep class **_Impl { *; }"
+          }
         }
       ]
     ]
